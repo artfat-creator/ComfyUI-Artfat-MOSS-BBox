@@ -1,6 +1,6 @@
 # ComfyUI-Artfat-MOSS-BBox
 
-Box layouts for **MOSS-Image** in ComfyUI. Draw boxes on a canvas and write in each box what must be there.
+Box layouts for **MOSS-Image** and **Ideogram 4.6** in ComfyUI. Draw boxes on a canvas and write in each box what must be there.
 
 <img src="images/bbox_node.png" alt="Artfat BBox Canvas: draw boxes and write what must be inside each" width="420">
 
@@ -16,6 +16,18 @@ Artfat BBox Canvas ──brief──► LLM prompter ──prompt──► Artfa
 ```
 
 The canvas tells the prompter what the boxes must hold, the prompter writes the prompt for the whole frame, the sampler draws it. It works just as well without an LLM: type the prompt yourself.
+
+## Ideogram 4.6: Artfat Ideogram Sampler
+
+The same canvas also drives **Ideogram 4.6 Dev** (ComfyUI v0.48.0 or newer). **Artfat Ideogram Sampler** does both jobs in one node:
+
+- **Generate** (no picture in `image`): the canvas boxes become Ideogram's layout caption (`boxes_as`: official JSON with box positions, or plain placement sentences).
+- **Edit** (a picture in `image`): the box texts become the edit instruction ("add a black cap"), so a box edit works even with an empty prompt. Extra references (face, outfit, item) go into `refs` and are counted image 1, image 2, ... in prompt order.
+- Native Ideogram 4.6 settings: Ideogram4Scheduler (12 steps, mu 1.25, std 2.25, alpha 0.25), euler, no CFG; Snapback and `keep_outside_mask` keep everything outside the boxes identical.
+
+Models (gated, accept the licence first): [ideogram-ai/Ideogram-4.6-dev-Comfy](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy) — `ideogram_4.6_int8_convrot`, text encoder `qwen3vl_8b_int8_convrot` (Load CLIP type `ideogram4`), `flux2-vae`. Ideogram 4.6 is under the [Ideogram Non-Commercial Model Agreement](https://github.com/ideogram-oss/ideogram4.6/blob/main/model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL).
+
+On a ComfyUI older than v0.48.0 the MOSS nodes keep working; only the Ideogram Sampler is not loaded.
 
 ## Examples
 
