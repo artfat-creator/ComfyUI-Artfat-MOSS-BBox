@@ -17,6 +17,14 @@ Artfat BBox Canvas ──brief──► LLM prompter ──prompt──► Artfa
 
 The canvas tells the prompter what the boxes must hold, the prompter writes the prompt for the whole frame, the sampler draws it. It works just as well without an LLM: type the prompt yourself.
 
+## What's new in 1.3.0
+
+- **New node: Artfat Ideogram Sampler** for Ideogram 4.6 Dev. The same canvas now drives two models: MOSS-Image (Artfat BBox Sampler) and Ideogram 4.6 (Artfat Ideogram Sampler).
+- Box edits on Ideogram need no prompt: the texts in the boxes become the edit instruction.
+- Up to 10 reference pictures (face, outfit, item...) in one edit, counted image 1, image 2... in prompt order.
+- No boxes and no references: the picture passes through unchanged and is remembered, so **Artfat Edit Source → edit last result** works with the Ideogram Sampler too.
+- The Ideogram Sampler loads only on ComfyUI v0.48.0 or newer. On an older ComfyUI the MOSS nodes keep working as before.
+
 ## Ideogram 4.6: Artfat Ideogram Sampler
 
 The same canvas also drives **Ideogram 4.6 Dev** (ComfyUI v0.48.0 or newer). **Artfat Ideogram Sampler** does both jobs in one node:
@@ -49,8 +57,19 @@ On a ComfyUI older than v0.48.0 the MOSS nodes keep working; only the Ideogram S
 
 ## Requirements
 
-- **ComfyUI v0.42.0 or newer** (MOSS-Image support; the box canvas itself is in ComfyUI since v0.27.0). On an older ComfyUI the pack loads empty and prints one line asking you to update.
+**Both models**
+
 - **Nodes 2.0 turned on**: Settings → **Modern Node Design (Nodes 2.0)**. The box canvas is a Nodes 2.0 widget; with the classic node design it shows only "Bounding Boxes: Node 2.0 only".
+
+**For Ideogram 4.6 (Artfat Ideogram Sampler)**
+
+- **ComfyUI v0.48.0 or newer** (Ideogram 4.6 support: its scheduler, Snapback and reference latents are in ComfyUI core from this version). On an older ComfyUI the console prints "Artfat Ideogram Sampler needs ComfyUI v0.48.0 or newer" and only this node is skipped.
+- The Ideogram 4.6 Dev files from [ideogram-ai/Ideogram-4.6-dev-Comfy](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy) (gated: log in and accept the licence first): `diffusion_models/ideogram_4.6_int8_convrot.safetensors` (9.6 GB), `text_encoders/qwen3vl_8b_int8_convrot.safetensors` (9.35 GB, Load CLIP type `ideogram4`), `vae/flux2-vae.safetensors`. bf16 versions are in the same repo.
+- No extra node packs. The sampler uses the core Ideogram 4.6 scheduler and euler. Tested on an RTX 3090 (24 GB) with the int8 files.
+
+**For MOSS-Image (Artfat BBox Sampler)**
+
+- **ComfyUI v0.42.0 or newer** (MOSS-Image support; the box canvas itself is in ComfyUI since v0.27.0). On an older ComfyUI the pack loads empty and prints one line asking you to update.
 - A MOSS-Image model (SFT or Base), the `moss_image` text encoder and the Flux 2 VAE, loaded with the standard ComfyUI loaders.
 - **[RES4LYF](https://github.com/ClownsharkBatwing/RES4LYF)** for the sampler `res_6s` and scheduler `bong_tangent` the defaults are tuned for. Without it the sampler falls back to `euler` / `simple`, but the example workflow is saved with `res_6s` and stops with *"Value not in list"* until RES4LYF is installed (ComfyUI Manager → search **RES4LYF**). After a manual `git clone`, also run `pip install -r requirements.txt` in the RES4LYF folder with ComfyUI's Python (it needs PyWavelets).
 - Optional: [Artfat LLM Prompter v2](https://github.com/artfat-creator/artfat-comfyui-llm-prompter-v2) for automatic prompts (task preset **BBox layout: whole frame with the [BOXES]**).
@@ -65,7 +84,9 @@ cd ComfyUI/custom_nodes
 git clone https://github.com/artfat-creator/ComfyUI-Artfat-MOSS-BBox
 ```
 
-No extra Python packages. Restart ComfyUI, then open `example_workflows/MOSS_BBox_generate_and_edit.json`.
+No extra Python packages. Restart ComfyUI, then open `example_workflows/MOSS_BBox_generate_and_edit.json` (MOSS-Image) or `example_workflows/Ideogram_BBox_generate_and_edit.json` (Ideogram 4.6: generate from boxes, then edit the last result with boxes and an empty prompt).
+
+For Ideogram you need **1.3.0 or newer**. If the Manager installed an older version and the Artfat Ideogram Sampler stays red, update the pack in the Custom Nodes Manager or install it with the Git URL above.
 
 ## Quick start
 
@@ -125,6 +146,32 @@ Builds the MOSS layout prompt from your prompt + the boxes, samples and, in edit
 | `LATENT` | The sampled latent, for a second pass. |
 | `layout_prompt` | The exact text the model received (layout JSON). |
 
+### Artfat Ideogram Sampler
+Ideogram 4.6 in one node (ComfyUI v0.48.0+). Without `image` it generates, with the canvas boxes as Ideogram's layout. With `image` it edits that picture; the canvas mask limits the change.
+
+| Input / widget | What it does |
+|---|---|
+| `model`, `clip`, `vae` | Ideogram 4.6 with your LoRAs already applied, `qwen3vl_8b` (Load CLIP type `ideogram4`, without the Magic Prompt LoRA), `flux2-vae`. |
+| `prompt` | Plain text or an Ideogram JSON caption. Can stay empty for a box edit. References are named image 1, image 2... (`<Picture 1>` and `<image1>` work too). |
+| `layout`, `image`, `mask` | From the canvas. Empty `image` = generate. |
+| `refs` | Up to 10 reference pictures in prompt order (ref1 = image 1...). Wire them from the LLM Prompter `refs` output so the numbers match the prompt. |
+| `image_in_refs` | Edit. ON (default): the picture being edited is already the first ref. OFF: `image` is put in front of the refs as image 1. |
+| `width`, `height` | Generate only: frame size (multiples of 32). In edit mode the picture's own size is used. |
+| `seed`, `steps` | Default 12 steps (official setting). 6–8 = faster drafts. |
+| `boxes_as` | Generate with boxes: `json` (official layout caption with box positions, most exact) or `sentences` (plain placement sentences). |
+| `background` | Generate with boxes: the background sentence of the JSON caption. |
+| `ref_megapixels` | Extra refs are scaled down to this size (default 1.5). Ideogram takes about 21 MP of references in total. |
+| `snapback` | Edit: core Ideogram Snapback puts back the pixels the edit did not change. Default ON. |
+| `keep_outside_mask` | Edit with a mask: pixels outside the boxes are the original ones. Default ON. |
+| `mu`, `std`, `alpha` (advanced) | Ideogram4Scheduler shape. Defaults 1.25 / 2.25 / 0.25 are the official values. |
+
+No CFG and no negative prompt: Ideogram 4.6 Dev is distilled. No boxes and no extra refs in edit mode = the picture passes through unchanged (and is remembered for **edit last result**).
+
+| Output | |
+|---|---|
+| `IMAGE` | The result. |
+| `prompt_used` | The exact text the model received (layout caption or edit instruction). |
+
 ### Artfat Edit Source
 Put it in front of the canvas `image` input, with your Load Image wired into it. One switch, `source`:
 
@@ -132,7 +179,7 @@ Put it in front of the canvas `image` input, with your Load Image wired into it.
 |---|---|
 | `new image` (default) | nothing: a new frame is generated. The Load Image is not read. |
 | `my photo` | the picture from your Load Image, to edit it with boxes. |
-| `edit last result` | the frame the BBox Sampler drew last, to box and edit what you just generated. See *Edit what you just generated* below. |
+| `edit last result` | the frame the BBox Sampler or the Ideogram Sampler drew last, to box and edit what you just generated. See *Edit what you just generated* below. |
 
 The Load Image must still point at a file that exists (ComfyUI checks it before every run), so the example workflow uses `example.png`, which ships with ComfyUI. Workflows saved before 1.2.2 are converted on load: the old switch ON becomes `edit last result`, OFF becomes `my photo` (or `new image` when the Load Image was bypassed).
 
