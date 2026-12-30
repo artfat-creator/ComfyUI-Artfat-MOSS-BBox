@@ -157,6 +157,14 @@ class ArtfatIdeogramSampler(io.ComfyNode):
         extra = [_to_grid(r, ref_megapixels) for r in extra]
         editing = image is not None
         if editing:
+            # Like the MOSS sampler: canvas wired but no boxes drawn and no extra references -> nothing to change,
+            # the picture goes through as it is (this is how "edit last result" puts the picture under the boxes).
+            # With references (outfit, face...) and no boxes the whole picture is edited.
+            others = extra[1:] if (image_in_refs and extra) else extra
+            if mask is not None and float(mask.max()) <= 0.0 and not others:
+                src = image[:1, :, :, :3]
+                ArtfatEditSource.remember(src)
+                return io.NodeOutput(src, (prompt or "").strip())
             src = image[:1, :, :, :3]
             H, W = src.shape[1:3]
             src32 = _to_grid(src)
